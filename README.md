@@ -1,5 +1,8 @@
 # AdmitPilot
 
+**Standalone Supabase edition:** see [standalone/README.md](standalone/README.md) for independent deployment, sign-up, authentication, storage and database setup. Existing ChatGPT Sites edition is preserved below.
+
+
 A full-stack graduate university application tracker for organizing the journey from shortlist to admission.
 
 ## Features
