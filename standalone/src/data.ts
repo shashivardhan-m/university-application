@@ -10,8 +10,8 @@ export function validateWorkspace(value:unknown, imported=false){
       if(!item||typeof item!=="object"||Array.isArray(item))throw Error("Invalid record");
       const row:Record<string,string>={};
       for(const [key,v] of Object.entries(item)){if(typeof v!=="string"||v.length>20000)throw Error("Invalid record field");if(!["__proto__","constructor","prototype"].includes(key))row[key]=v;}
-      if(!row.id||!row.title||row.id.length>100||row.title.length>300)throw Error("Invalid record title or ID");
-      if(imported&&k==="documents"){delete row.fileId;delete row.fileName;delete row.fileSize}
+      if(!row.id||!row.title?.trim()||row.id.length>100||row.title.length>300)throw Error("Invalid record title or ID");
+      if(imported||k!=="documents"){delete row.fileId;delete row.fileName;delete row.fileSize}
       return row;
     });
     if(new Set(records.map(r=>r.id)).size!==records.length)throw Error("Duplicate record ID");
@@ -21,7 +21,7 @@ export function validateWorkspace(value:unknown, imported=false){
   const profile:Record<string,string>={};
   for(const [key,v] of Object.entries(src.profile)){if(typeof v!=="string"||v.length>1000)throw Error("Invalid profile field");if(!["__proto__","constructor","prototype"].includes(key))profile[key]=v}
   out.profile=profile;
-  if(JSON.stringify(out).length>1500000)throw Error("Workspace is too large.");
+  if(new TextEncoder().encode(JSON.stringify(out)).byteLength>1500000)throw Error("Workspace is too large.");
   return out;
 }
 export async function loadWorkspace(userId:string){
@@ -36,7 +36,7 @@ export async function saveWorkspace(userId:string,next:unknown,revision:number){
   if(!response.data)throw Error("Workspace was changed in another tab. Reload before editing.");
   return response.data.revision as number;
 }
-function path(userId:string,id:string){if(!/^[a-f0-9-]{36}$/i.test(id))throw Error("Invalid file identifier");return userId+"/"+id}
+function path(userId:string,id:string){if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id))throw Error("Invalid file identifier");return userId+"/"+id}
 export async function uploadDocument(userId:string,file:File){
   if(!file.size||file.size>10000000)throw Error("Select a nonempty file under 10 MB.");
   const id=crypto.randomUUID(),{error}=await client().storage.from(bucket).upload(path(userId,id),file,{upsert:false,contentType:"application/octet-stream"});
@@ -50,3 +50,4 @@ export async function downloadDocument(userId:string,id:string,name:string){
  const url=URL.createObjectURL(new Blob([data],{type:"application/octet-stream"})),a=document.createElement("a");
  a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);
 }
+

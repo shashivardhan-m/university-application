@@ -18,3 +18,13 @@ The original ChatGPT Sites edition remains in the repo root. The two environment
 Workspace rows are owned by Supabase user UUIDs. RLS grants authenticated users read, insert and update only on their own row. A private bucket enforces owner and folder restrictions. File size is capped at 10 MB. Revision checks prevent accidental overwrites between tabs. No admin or service-role key is required by the client. Review RLS with two test accounts before inviting users to upload real sensitive documents.
 
 Beta: eligibility is a rule-based approximation, not a guarantee. Application requirements must be verified manually; automated reminders and AI extraction are not included.
+
+
+## Login troubleshooting
+
+- Open the Netlify HTTPS URL, not the original ChatGPT Sites link. New users must first select Create account.
+- If confirmation is required, check spam and use Resend confirmation if needed. Expired links require a new email.
+- Supabase's built-in email service has restricted recipients and rate limits. Configure custom SMTP for public signups and password reset; do not disable verification merely to bypass email delivery.
+- Verify the deployed URL in Authentication > URL Configuration. The site's original Netlify upload was manual; set up Git continuous deployment to publish future main-branch changes automatically.
+
+CI runs the standalone tests and production build on pushes to main and pull requests.
