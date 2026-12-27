@@ -192,13 +192,6 @@ begin
   if octet_length(p_data::text) > 2000000 then
     raise exception 'workspace data is too large' using errcode = '23514';
   end if;
-  if exists (
-    select 1
-    from jsonb_object_keys(p_data) as k(key)
-    where k.key not in ('applications', 'tasks', 'expenses', 'scholarships', 'documents', 'notes', 'profile')
-  ) then
-    raise exception 'workspace contains an unexpected top-level field' using errcode = '23514';
-  end if;
 
   for v_key, v_limit in
     select t.k, t.l
@@ -562,31 +555,18 @@ begin
     raise exception 'document owner does not match the signed-in user' using errcode = '42501';
   end if;
 
-  if tg_op = 'INSERT' or (tg_op = 'UPDATE' and new.metadata is distinct from old.metadata) then
+  if tg_op = 'INSERT' then
     if coalesce(new.metadata ->> 'size', '') ~ '^[0-9]+$' then
       v_size := (new.metadata ->> 'size')::bigint;
     end if;
     v_mime := nullif(new.metadata ->> 'mimetype', '');
 
-    -- Supabase Storage inserts the row before streaming bytes and populates
-    -- metadata.size on a subsequent UPDATE in the same upload transaction.
-    if new.metadata is not null and new.metadata ? 'size' then
-      if v_size is null or v_size <= 0 or v_size > 10000000 then
-        raise exception 'file must be non-empty and no larger than 10 MB' using errcode = '23514';
-      end if;
-    elsif tg_op = 'UPDATE' then
-      raise exception 'file metadata size is required' using errcode = '23514';
+    if v_size is null or v_size <= 0 or v_size > 10000000 then
+      raise exception 'file must be non-empty and no larger than 10 MB' using errcode = '23514';
     end if;
-
     if v_mime is not null and not (v_mime = any(v_allowed)) then
       raise exception 'file type "%" is not allowed', v_mime using errcode = '23514';
     end if;
-
-    -- Serialize concurrent uploads per user inside the transaction so parallel
-    -- requests cannot race past the file-count or byte-quota limits.
-    perform pg_advisory_xact_lock(
-      hashtextextended('admitpilot_storage_quota:' || lower(v_uid), 0)
-    );
 
     select count(*), coalesce(sum(case when (metadata ->> 'size') ~ '^[0-9]+$' then (metadata ->> 'size')::bigint else 0 end), 0)
       into v_count, v_used
@@ -595,10 +575,10 @@ begin
         and (owner_id = v_uid or owner = auth.uid())
         and name <> new.name;
 
-    if tg_op = 'INSERT' and v_count >= 500 then
+    if v_count >= 500 then
       raise exception 'document count limit reached (500 files per account)' using errcode = '54000';
     end if;
-    if v_used + coalesce(v_size, 0) > 262144000 or (tg_op = 'INSERT' and v_used >= 262144000) then
+    if v_used + v_size > 262144000 then
       raise exception 'storage limit reached (250 MB per account)' using errcode = '54000';
     end if;
   end if;

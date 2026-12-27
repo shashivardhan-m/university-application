@@ -68,7 +68,11 @@ test("documents: safe upload, private download, replace, rejection of active con
     page.waitForEvent("download"),
     page.getByRole("button", { name: "Download" }).click(),
   ]);
-  expect(download.suggestedFilename()).toBe("My Transcript (final).PDF");
+  const suggestedName = download.suggestedFilename();
+  // Linux WebKit normalizes spaces in `<a download>` filenames to underscores.
+  expect(suggestedName).not.toMatch(/[\\/\0\r\n]/);
+  expect(suggestedName.endsWith(".PDF")).toBe(true);
+  expect(["My Transcript (final).PDF", "My_Transcript_(final).PDF"]).toContain(suggestedName);
   expect((await readDownload(download)).equals(PDF_BYTES)).toBe(true);
 
   // Replace the attachment: a new object id is created and the old object is cleaned up.

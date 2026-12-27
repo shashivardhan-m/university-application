@@ -13,6 +13,7 @@ Vite + React + TypeScript with Supabase Auth, Postgres and Storage. No ChatGPT a
 2. Apply the SQL migrations in `supabase/migrations/` in order (SQL editor or `supabase db push`):
    - `20261225163518_admitpilot_workspace_and_storage.sql`
    - `20261227000000_admitpilot_security_hardening.sql` (server-side validation, revision/owner enforcement, column grants, storage quotas/policies)
+   - `20261227120000_admitpilot_storage_quota_and_schema_hardening.sql` (unexpected top-level field check, two-step Storage upload metadata validation, per-user upload quota lock)
 3. Authentication > Providers: enable Email. Keep email confirmation enabled.
 4. Authentication > URL Configuration: set Site URL to your production HTTPS origin (e.g. `https://your-site.netlify.app`) and add Redirect URLs for every environment you use, for example:
    - `https://your-site.netlify.app/`
@@ -73,7 +74,7 @@ This folder can be deployed as a Netlify site (Git continuous deployment):
 
 ## Manual verification checklist (Supabase / Netlify)
 
-- [ ] Apply both SQL migrations to the target Supabase project.
+- [ ] Apply all three SQL migrations to the target Supabase project.
 - [ ] Confirm Email provider + confirmation enabled; SMTP configured.
 - [ ] Confirm redirect URLs include production + local dev/preview URLs.
 - [ ] Create two test accounts and verify account A cannot read/write account B workspace or documents (RLS/storage policies).
