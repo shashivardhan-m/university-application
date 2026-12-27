@@ -542,4 +542,32 @@ describe("backup and restore integration", () => {
     expect(uploadCount).toBe(2);
     expect(server.storedObjects().size).toBe(0);
   });
+
+  it("enforces quota limits under concurrent uploads and maps quota errors", async () => {
+    const quotaServer = await startFakeSupabaseServer({ maxFilesPerUser: 2, maxStorageBytesPerUser: 1024 });
+    try {
+      const seedRes = await fetch(`${quotaServer.url}/__test__/seed-user`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email: "concurrent@example.com", password: "Str0ngPass!23", confirmed: true }),
+      });
+      const seeded = (await seedRes.json()) as { id: string };
+      const client = createSupabaseClient({ url: quotaServer.url, publishableKey: quotaServer.publishableKey, googleEnabled: false });
+      await client.auth.signInWithPassword({ email: "concurrent@example.com", password: "Str0ngPass!23" });
+
+      const uploads = await Promise.allSettled([
+        uploadDocument(client, seeded.id, new File(["one"], "one.pdf"), 0),
+        uploadDocument(client, seeded.id, new File(["two"], "two.pdf"), 0),
+        uploadDocument(client, seeded.id, new File(["three"], "three.pdf"), 0),
+      ]);
+      const fulfilled = uploads.filter((r) => r.status === "fulfilled");
+      const rejected = uploads.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+      expect(fulfilled).toHaveLength(2);
+      expect(rejected).toHaveLength(1);
+      expect(rejected[0]?.reason).toBeInstanceOf(DocumentError);
+      expect((rejected[0]?.reason as Error).message).toMatch(/Document limit reached|file quota/i);
+    } finally {
+      await quotaServer.close();
+    }
+  });
 });

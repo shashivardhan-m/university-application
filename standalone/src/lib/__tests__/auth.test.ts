@@ -14,6 +14,8 @@ describe("authError", () => {
     expect(authError({ code: "invalid_credentials" })).toMatch(/incorrect/);
     expect(authError({ message: "Invalid login credentials" })).toMatch(/incorrect/);
     expect(authError({ code: "otp_expired" })).toMatch(/expired/);
+    expect(authError({ code: "flow_state_not_found" })).toMatch(/different browser/i);
+    expect(authError({ message: "both auth code and code verifier should be non-empty" })).toMatch(/different browser/i);
     expect(authError({ code: "over_email_send_rate_limit" })).toMatch(/Too many attempts/);
     expect(authError({ status: 429 })).toMatch(/Too many attempts/);
     expect(authError({ code: "weak_password" })).toMatch(/stronger password/);

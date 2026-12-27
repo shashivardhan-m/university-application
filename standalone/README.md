@@ -19,7 +19,11 @@ Vite + React + TypeScript with Supabase Auth, Postgres and Storage. No ChatGPT a
    - `http://localhost:5173/` (Vite dev)
    - `http://localhost:4173/` (Vite preview / local E2E)
 5. Configure a custom SMTP provider for public signups/password resets (Supabase built-in email is rate/recipient limited). Do not disable email verification to bypass delivery.
-6. Optional Google sign-in: configure the Google provider in Supabase, then set `VITE_ENABLE_GOOGLE_AUTH=true`.
+6. Authentication > Attack Protection: enable **Leaked Password Protection**.
+7. Cross-device email links (recommended): with PKCE enabled, `{{ .ConfirmationURL }}` links require opening in the same browser that requested them. To allow users to confirm their email or reset their password on any device/browser, update the Supabase **Confirm signup** and **Reset password** email templates to link directly using `token_hash`:
+   - Confirm signup: `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=signup`
+   - Reset password: `{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=recovery`
+8. Optional Google sign-in: configure the Google provider in Supabase, then set `VITE_ENABLE_GOOGLE_AUTH=true`.
 
 ## Local development
 
@@ -38,7 +42,7 @@ npm run dev
 - `npm run typecheck` / `npm run lint`
 - `npm test` (Vitest unit/component tests)
 - `npm run test:integration` (Vitest integration tests against an in-memory fake Supabase server; no real Supabase project)
-- `npm run test:e2e` (Playwright against a local production build + fake Supabase server; requires `npx playwright install chromium`)
+- `npm run test:e2e` (Playwright across Chromium, Firefox and WebKit against a local production build + fake Supabase server; requires `npx playwright install chromium firefox webkit`)
 - `npm run audit:prod` (`npm audit --omit=dev`)
 
 ## Netlify deployment

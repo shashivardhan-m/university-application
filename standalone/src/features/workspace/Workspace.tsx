@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { AlertTriangle, RefreshCw, RotateCw } from "lucide-react";
 import Toast from "../../components/Toast";
 import {
+  BackupUploadError,
   buildFullBackup,
   buildMetadataExport,
   downloadJsonFile,
@@ -63,7 +64,7 @@ interface WorkspaceProps {
   client: SupabaseClient;
   userId: string;
   email: string;
-  onSignOut: () => void;
+  onSignOut: () => Promise<{ error?: string }> | void;
   initialNotice?: string;
 }
 
@@ -626,6 +627,9 @@ export default function Workspace({ client, userId, email, onSignOut, initialNot
       await cleanupUploadedAfterFailure(uploadedIds);
       return { ok: false, error: result.error };
     } catch (error) {
+      if (error instanceof BackupUploadError && error.failedCleanupIds.length > 0) {
+        enqueueOrphans(error.failedCleanupIds);
+      }
       await cleanupUploadedAfterFailure(uploadedIds);
       return { ok: false, error: error instanceof Error ? error.message : "The import failed. Nothing was changed." };
     } finally {
@@ -694,6 +698,22 @@ export default function Workspace({ client, userId, email, onSignOut, initialNot
     }
   }
 
+  const handleSignOutClick = useCallback(() => {
+    void (async () => {
+      try {
+        const result = await onSignOut();
+        if (result && result.error) {
+          setActionError(result.error);
+          showToast(result.error, "error");
+        }
+      } catch (caught) {
+        const message = caught instanceof Error ? caught.message : "Could not sign out. Try again.";
+        setActionError(message);
+        showToast(message, "error");
+      }
+    })();
+  }, [onSignOut, showToast]);
+
   const upcoming = useMemo(() => buildUpcoming(workspace, today), [today, workspace]);
   const pendingConflictCount = conflict ? conflictRecordCount(conflict.pending) : 0;
   const topbarStatus: "connecting" | "saved" | "saving" | "error" = loading
@@ -718,7 +738,7 @@ export default function Workspace({ client, userId, email, onSignOut, initialNot
         saving={saving}
         busy={busy}
         exporting={exporting}
-        onSignOut={onSignOut}
+        onSignOut={handleSignOutClick}
         onExportMetadata={handleExportMetadata}
         onExportFull={() => void handleExportFull()}
         onImport={() => {
@@ -739,7 +759,7 @@ export default function Workspace({ client, userId, email, onSignOut, initialNot
           {sessionExpired && (
             <div className="error banner" role="alert">
               <span>Your session has expired. Sign in again to continue; your last saved data is safe.</span>
-              <button type="button" className="primary compact" onClick={onSignOut}>
+              <button type="button" className="primary compact" onClick={handleSignOutClick}>
                 Sign in again
               </button>
             </div>
@@ -791,7 +811,7 @@ export default function Workspace({ client, userId, email, onSignOut, initialNot
                     <RefreshCw size={16} aria-hidden="true" />
                     Try again
                   </button>
-                  <button type="button" className="secondary" onClick={onSignOut}>
+                  <button type="button" className="secondary" onClick={handleSignOutClick}>
                     Sign out
                   </button>
                 </div>

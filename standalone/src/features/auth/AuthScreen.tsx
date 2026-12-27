@@ -191,9 +191,13 @@ export default function AuthScreen({
 
   async function cancelRecovery() {
     if (busy) return;
+    setError("");
     setBusy(true);
     try {
-      await client.auth.signOut({ scope: "local" });
+      const { error: signOutError } = await client.auth.signOut({ scope: "local" });
+      if (signOutError) throw signOutError;
+    } catch (caught) {
+      setError(authError(caught));
     } finally {
       setBusy(false);
     }

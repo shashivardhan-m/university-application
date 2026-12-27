@@ -3,6 +3,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import ErrorBoundary from "./components/ErrorBoundary";
 import AuthScreen from "./features/auth/AuthScreen";
 import Workspace from "./features/workspace/Workspace";
+import { authError } from "./lib/auth";
 import { handleAuthCallback, readSession } from "./lib/authFlow";
 import { configResult, supabase, type SupabasePublicConfig } from "./lib/supabase";
 import { GraduationCap, ShieldAlert } from "lucide-react";
@@ -122,17 +123,36 @@ function AuthGate({ client, config }: { client: SupabaseClient; config: Supabase
     };
   }, [client]);
 
-  async function handleSignOut() {
+  async function handleSignOut(): Promise<{ error?: string }> {
     setNotice("");
+    let remoteFailure = false;
     try {
       const { error } = await client.auth.signOut();
-      if (error) await client.auth.signOut({ scope: "local" });
-    } catch {
-      try {
-        await client.auth.signOut({ scope: "local" });
-      } catch {
-        // The auth state listener handles local session removal when available.
+      if (error) {
+        remoteFailure = true;
+      } else {
+        writePendingRecovery(null);
+        return {};
       }
+    } catch {
+      remoteFailure = true;
+    }
+
+    try {
+      const { error: localError } = await client.auth.signOut({ scope: "local" });
+      if (localError) throw localError;
+      writePendingRecovery(null);
+      setSession(null);
+      setRecovery(false);
+      if (remoteFailure) {
+        setCallbackError(
+          "Signed out on this browser, though the server could not be reached to revoke your session everywhere."
+        );
+      }
+      return {};
+    } catch (caught) {
+      const message = `Could not complete sign out: ${authError(caught)}`;
+      return { error: message };
     }
   }
 

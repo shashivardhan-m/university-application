@@ -33,6 +33,13 @@ export function authError(error: unknown): string {
     return "This link has expired. Request a new confirmation or password reset link.";
   }
   if (
+    code === "flow_state_not_found" ||
+    code === "flow_state_expired" ||
+    /code verifier|flow state/i.test(message)
+  ) {
+    return "This link was opened in a different browser or has expired. Open it in the browser where you requested it, or request a new link below.";
+  }
+  if (
     code === "over_email_send_rate_limit" ||
     code === "over_request_rate_limit" ||
     status === 429 ||

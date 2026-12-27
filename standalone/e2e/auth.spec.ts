@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  addFault,
   authFormSubmit,
   confirmLatestEmail,
   getOutbox,
@@ -180,6 +181,62 @@ test("cancelling recovery signs the recovery session out", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
   await page.getByRole("button", { name: "Cancel and sign out" }).click();
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+});
+
+test("cross-device token_hash links work across browsers while cross-device PKCE codes fail safely", async ({
+  browser,
+}) => {
+  const email = "cross-device@example.com";
+  await seedConfirmedUser(email);
+
+  const desktopContext = await browser.newContext();
+  const desktop = await desktopContext.newPage();
+  await gotoLogin(desktop);
+  await desktop.getByRole("button", { name: "Forgot password?" }).click();
+  await desktop.getByPlaceholder("you@example.com").fill(email);
+  await authFormSubmit(desktop).click();
+  await expect(desktop.getByRole("status")).toContainText("password reset link is on its way");
+
+  const recovery = (await getOutbox(email)).find((entry) => entry.type === "recovery");
+  expect(recovery).toBeTruthy();
+
+  // Opening the token_hash link on a second browser (device B) works and forces recovery mode.
+  const phoneContext = await browser.newContext();
+  const phone = await phoneContext.newPage();
+  await phone.goto(recovery!.tokenHashUrl);
+  await expect(phone.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+  // Refreshing mid-recovery keeps the user on the password-reset screen.
+  await phone.reload();
+  await expect(phone.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
+  await phoneContext.close();
+
+  // Opening a PKCE redirect code in an unrelated browser context without its verifier fails safely.
+  const thirdContext = await browser.newContext();
+  const third = await thirdContext.newPage();
+  await third.goto(recovery!.verifyUrl);
+  await expect(third.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await expect(third.getByRole("alert")).toBeVisible();
+  await thirdContext.close();
+  await desktopContext.close();
+});
+
+test("sign-out server failure clears local session and displays a visible warning", async ({ page }) => {
+  const email = "signout-fail@example.com";
+  await seedConfirmedUser(email);
+  await signInToWorkspace(page, email);
+
+  await addFault({
+    method: "POST",
+    pathIncludes: "/auth/v1/logout",
+    mode: "status",
+    status: 500,
+    remaining: 1,
+  });
+
+  await signOutFromSidebar(page);
+  await expect(page.getByRole("alert")).toContainText("Signed out on this browser");
   await page.reload();
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
 });

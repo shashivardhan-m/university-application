@@ -156,7 +156,8 @@ test("record dialogs are labelled, trap focus, close on Escape and restore focus
 test("import dialog traps focus and closes with Escape", async ({ page }) => {
   await startFreshWorkspace(page, "import-dialog@example.com");
   const importButton = sidebar(page).getByRole("button", { name: "Import data" });
-  await importButton.click();
+  await importButton.focus();
+  await page.keyboard.press("Enter");
   const dialog = recordDialog(page, "Import data");
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute("aria-modal", "true");

@@ -35,6 +35,12 @@ function mapStorageError(error: unknown): DocumentError {
   ) {
     return new DocumentError("Could not reach file storage. Check your connection and try again.");
   }
+  if (/document count limit|file quota exceeded|500 files/i.test(message)) {
+    return new DocumentError("Document limit reached (500 files per account). Remove old attachments before uploading more.");
+  }
+  if (/storage limit|storage quota|250 mb/i.test(message)) {
+    return new DocumentError("Storage quota reached (250 MB per account). Remove old attachments before uploading more.");
+  }
   if (status === 404 || /not found|does not exist/i.test(message)) {
     return new DocumentError("This file is no longer available in storage.");
   }

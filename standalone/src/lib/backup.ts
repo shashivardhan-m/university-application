@@ -429,10 +429,20 @@ function fileIdOwners(workspace: Workspace): Set<string> {
   );
 }
 
+export class BackupUploadError extends Error {
+  readonly failedCleanupIds: string[];
+  constructor(message: string, failedCleanupIds: string[]) {
+    super(message);
+    this.name = "BackupUploadError";
+    this.failedCleanupIds = failedCleanupIds;
+  }
+}
+
 /**
  * Uploads imported backup files under fresh UUID paths (so an import can never
  * overwrite existing objects) and rewrites document records to point at them.
- * On any failure, already-uploaded files are removed best-effort.
+ * On any failure, already-uploaded files are removed best-effort and any
+ * uncleaned IDs are attached so the caller can enqueue them for retry.
  */
 export async function uploadImportedFiles(
   client: SupabaseClient,
@@ -454,7 +464,11 @@ export async function uploadImportedFiles(
       doc.fileSize = String(file.bytes.byteLength);
     }
   } catch (error) {
-    await removeDocuments(client, userId, uploadedFileIds);
+    const cleanup = await removeDocuments(client, userId, uploadedFileIds);
+    if (cleanup.failedIds.length > 0) {
+      const msg = error instanceof Error ? error.message : "Could not upload imported documents.";
+      throw new BackupUploadError(msg, cleanup.failedIds);
+    }
     throw error;
   }
   return { workspace: validateWorkspace(next), uploadedFileIds };
