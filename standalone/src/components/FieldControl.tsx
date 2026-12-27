@@ -107,20 +107,15 @@ export default function FieldControl({
         step={field.step}
         inputMode={field.type === "number" ? "decimal" : field.type === "url" ? "url" : undefined}
         autoComplete="off"
+        data-autofocus={autoFocus ? "" : undefined}
       />
     );
   }
 
   return (
     <div className={wide ? "field wide" : "field"}>
-      <label htmlFor={id}>
+      <label htmlFor={id} data-required={field.required ? "true" : undefined}>
         {field.label}
-        {field.required && (
-          <span className="req" aria-hidden="true">
-            {" "}
-            *
-          </span>
-        )}
       </label>
       {control}
       {field.help && (

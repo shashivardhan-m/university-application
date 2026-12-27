@@ -38,25 +38,60 @@ function LoadingScreen() {
   );
 }
 
+const RECOVERY_STORAGE_KEY = "admitpilot-recovery-pending-v1";
+
+function readPendingRecovery(): string | null {
+  try {
+    return window.sessionStorage.getItem(RECOVERY_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writePendingRecovery(userId: string | null): void {
+  try {
+    if (userId) window.sessionStorage.setItem(RECOVERY_STORAGE_KEY, userId);
+    else window.sessionStorage.removeItem(RECOVERY_STORAGE_KEY);
+  } catch {
+    // Session storage may be restricted in some privacy modes.
+  }
+}
+
 function AuthGate({ client, config }: { client: SupabaseClient; config: SupabasePublicConfig }) {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
-  const [recovery, setRecovery] = useState(false);
+  const [recovery, setRecovery] = useState(() => Boolean(readPendingRecovery()));
   const [callbackError, setCallbackError] = useState("");
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
     let active = true;
+    let callbackIsRecovery = false;
+
+    const markRecovery = (userId?: string) => {
+      callbackIsRecovery = true;
+      setRecovery(true);
+      if (userId) writePendingRecovery(userId);
+    };
+
     const { data } = client.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
       setSession(nextSession);
-      if (event === "PASSWORD_RECOVERY") setRecovery(true);
+      if (event === "PASSWORD_RECOVERY") {
+        markRecovery(nextSession?.user.id);
+      }
       if (event === "SIGNED_IN") {
-        setRecovery(false);
+        const pendingForUser = nextSession?.user.id && readPendingRecovery() === nextSession.user.id;
+        if (!callbackIsRecovery && !pendingForUser) {
+          setRecovery(false);
+          writePendingRecovery(null);
+        }
         setCallbackError("");
       }
       if (event === "SIGNED_OUT") {
+        callbackIsRecovery = false;
         setRecovery(false);
+        writePendingRecovery(null);
         setNotice("");
       }
       setReady(true);
@@ -66,10 +101,17 @@ function AuthGate({ client, config }: { client: SupabaseClient; config: Supabase
       const outcome = await handleAuthCallback(client, window.location.href);
       if (!active) return;
       if (outcome.error) setCallbackError(outcome.error);
-      if (outcome.recovery) setRecovery(true);
+      if (outcome.recovery) markRecovery();
       const snapshot = await readSession(client);
       if (!active) return;
       if (snapshot.error) setCallbackError((previous) => previous || snapshot.error);
+      const pendingForUser =
+        snapshot.session?.user.id && readPendingRecovery() === snapshot.session.user.id;
+      if (outcome.recovery && snapshot.session?.user.id) {
+        writePendingRecovery(snapshot.session.user.id);
+      } else if (!outcome.recovery && !pendingForUser) {
+        setRecovery(false);
+      }
       setSession(snapshot.session);
       setReady(true);
     })();
@@ -119,6 +161,7 @@ function AuthGate({ client, config }: { client: SupabaseClient; config: Supabase
         externalError={callbackError}
         notice={notice}
         onRecoveryComplete={(message) => {
+          writePendingRecovery(null);
           setRecovery(false);
           setCallbackError("");
           setNotice(message);

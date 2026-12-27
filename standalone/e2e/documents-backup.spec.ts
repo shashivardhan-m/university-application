@@ -287,7 +287,7 @@ test("metadata export excludes files, full backup restores files into another ac
     mimeType: "application/json",
     buffer: Buffer.from(metadataText),
   });
-  await expect(dialog.getByText(/metadata-only export/i)).toBeVisible();
+  await expect(dialog.getByText("Metadata-only export (attachments are not included)")).toBeVisible();
   await expect(dialog.getByText(/does not contain uploaded files/i)).toBeVisible();
   await dialog.getByRole("radio", { name: /Replace my workspace/ }).check();
   const replaceButton = dialog.getByRole("button", { name: "Replace workspace" });

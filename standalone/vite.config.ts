@@ -25,6 +25,17 @@ export default defineConfig({
     emptyOutDir: true,
     target: "es2022",
     sourcemap: false,
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/@supabase/")) return "supabase";
+          if (id.includes("node_modules/react-dom/") || id.includes("node_modules/react/")) return "react";
+          if (id.includes("node_modules/lucide-react/")) return "icons";
+          if (id.includes("node_modules/zod/")) return "validation";
+          return undefined;
+        },
+      },
+    },
   },
   test: {
     root: here("./"),

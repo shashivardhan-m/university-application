@@ -64,8 +64,8 @@ export default function ConflictDialog({
             <div>
               <h2 id="conflict-title">Workspace changed elsewhere</h2>
               <p id="conflict-description">
-                Another tab or device saved changes first. Your latest edits ({pendingRecords} records) are held here
-                and have not been lost.
+                Another tab or device saved changes first. Your latest edits ({pendingRecords}{" "}
+                {pendingRecords === 1 ? "record" : "records"}) are held here and have not been lost.
               </p>
             </div>
           </div>

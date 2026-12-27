@@ -192,6 +192,13 @@ begin
   if octet_length(p_data::text) > 2000000 then
     raise exception 'workspace data is too large' using errcode = '23514';
   end if;
+  if exists (
+    select 1
+    from jsonb_object_keys(p_data) as k(key)
+    where k.key not in ('applications', 'tasks', 'expenses', 'scholarships', 'documents', 'notes', 'profile')
+  ) then
+    raise exception 'workspace contains an unexpected top-level field' using errcode = '23514';
+  end if;
 
   for v_key, v_limit in
     select t.k, t.l

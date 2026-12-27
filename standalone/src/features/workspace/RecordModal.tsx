@@ -366,7 +366,7 @@ export default function RecordModal({
               <button type="button" className="secondary" disabled={modalBusy} onClick={requestClose}>
                 Cancel
               </button>
-              <button type="submit" className="primary" disabled={modalBusy} aria-busy={busy} data-autofocus="">
+              <button type="submit" className="primary" disabled={modalBusy} aria-busy={busy}>
                 {busy ? "Saving…" : "Save record"}
               </button>
             </footer>
@@ -412,7 +412,7 @@ export default function RecordModal({
 function SourceLink({ value }: { value: string }) {
   const href = safeExternalUrl(value);
   if (!href) {
-    return <small className="fielderror">Enter a valid http(s) URL above to open the source.</small>;
+    return <small className="fieldhint">Enter a valid http(s) URL above to enable the source link.</small>;
   }
   return (
     <a className="source-link" href={href} target="_blank" rel="noopener noreferrer">

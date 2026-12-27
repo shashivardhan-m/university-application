@@ -478,7 +478,11 @@ export default function RecordsPage({
                         )}
                         {recordKey !== "notes" && (
                           <td className="nowrap">
-                            {formatDate(recordKey === "applications" ? row.due : row.due)}
+                            {row.due
+                              ? formatDate(row.due)
+                              : recordKey === "applications" && row.decision
+                                ? `Decision: ${formatDate(row.decision)}`
+                                : formatDate(undefined)}
                           </td>
                         )}
                         <td>
@@ -555,7 +559,13 @@ export default function RecordsPage({
                       {recordKey !== "notes" && (
                         <>
                           <dt>Deadline / date</dt>
-                          <dd>{formatDate(row.due)}</dd>
+                          <dd>
+                            {row.due
+                              ? formatDate(row.due)
+                              : recordKey === "applications" && row.decision
+                                ? `Decision: ${formatDate(row.decision)}`
+                                : formatDate(undefined)}
+                          </dd>
                         </>
                       )}
                       {recordKey === "notes" && (

@@ -232,7 +232,14 @@ describe("normalizeWorkspace (legacy data)", () => {
   it("repairs recoverable legacy issues instead of throwing", () => {
     const legacy = {
       applications: [
-        { id: "legacy-app", title: "Legacy University", fee: 75, status: "Preparing", unknownField: "ignored" },
+        {
+          id: "legacy-app",
+          title: "Legacy University",
+          fee: 75,
+          minEnglish: "6.5",
+          status: "Preparing",
+          unknownField: "ignored",
+        },
       ],
       tasks: [{ id: "legacy-task", title: "Send transcript", application: "missing-app" }],
       expenses: [],
@@ -246,6 +253,7 @@ describe("normalizeWorkspace (legacy data)", () => {
     };
     const normalized = normalizeWorkspace(legacy);
     expect(normalized.applications[0]?.fee).toBe("75");
+    expect(normalized.applications[0]?.minIelts).toBe("6.5");
     expect(normalized.applications[0]).not.toHaveProperty("unknownField");
     // Dangling university references are cleared.
     expect(normalized.tasks[0]?.application).toBeUndefined();

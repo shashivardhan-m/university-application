@@ -90,7 +90,7 @@ test("mobile navigation drawer opens, closes on Escape and navigates by keyboard
   await page.keyboard.press("Enter");
   await expect(sidebar(page)).toBeHidden();
   await expect(page.getByRole("heading", { level: 1, name: "Applications" })).toBeVisible();
-  await expect(applications).not.toBeFocused();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.closest("#app-sidebar") !== null)).toBe(false);
 
   // The mobile card layout replaces the desktop table without horizontal scrolling.
   await addApplication(page, { title: "Mobile Friendly University", program: "MSc Design" });

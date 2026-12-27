@@ -489,6 +489,22 @@ function repairRecord(raw: unknown, key: RecordKey): Record<string, string> | nu
     const result = (fieldSchema as z.ZodTypeAny).safeParse(value);
     if (result.success && typeof result.data === "string") repaired[field] = result.data;
   }
+  if (
+    key === "applications" &&
+    !repaired.minIelts &&
+    Object.prototype.hasOwnProperty.call(raw, "minEnglish")
+  ) {
+    let legacyEnglish = raw.minEnglish;
+    if (typeof legacyEnglish === "number" && Number.isFinite(legacyEnglish)) {
+      legacyEnglish = String(legacyEnglish);
+    }
+    if (typeof legacyEnglish === "string") {
+      const result = applicationObject.shape.minIelts.safeParse(legacyEnglish);
+      if (result.success && typeof result.data === "string") {
+        repaired.minIelts = result.data;
+      }
+    }
+  }
   if (!repaired.id) repaired.id = newId();
   if (!repaired.title || !repaired.title.trim()) repaired.title = "(Untitled record)";
   // Cross-field checks that may fail on legacy data.

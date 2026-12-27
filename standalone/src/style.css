@@ -7,7 +7,7 @@
   --ink: #17233a;
   --ink-soft: #34445e;
   --muted: #5d6c84;
-  --muted-2: #6f7d94;
+  --muted-2: #596880;
   --line: #e1e7f1;
   --line-strong: #cfd8e7;
   --accent: #2f55d4;
@@ -574,6 +574,7 @@ textarea:focus-visible,
 }
 
 .panel {
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -587,6 +588,10 @@ textarea:focus-visible,
   gap: 14px;
   padding: 18px 20px;
   border-bottom: 1px solid var(--line);
+}
+
+.panelhead > div {
+  min-width: 0;
 }
 
 .panelhead p {
@@ -624,7 +629,7 @@ textarea:focus-visible,
 }
 
 .stats.summary-stats {
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
 }
 
 .stat {
@@ -1172,7 +1177,6 @@ tbody tr:hover {
 }
 
 .record-cards {
-  display: grid;
   gap: 12px;
   padding: 14px;
 }
@@ -1372,8 +1376,13 @@ tbody tr:hover {
   font-weight: 600;
 }
 
-.req {
+.req,
+.field label[data-required="true"]::after {
   color: var(--red);
+}
+
+.field label[data-required="true"]::after {
+  content: " *";
 }
 
 .field input,
@@ -2441,7 +2450,7 @@ label.file-button:focus-within {
 
 @media (max-width: 960px) {
   .auth-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .auth-intro {
@@ -2528,7 +2537,7 @@ label.file-button:focus-within {
   }
 
   .dashgrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -2580,7 +2589,7 @@ label.file-button:focus-within {
   }
 
   .formgrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .profile-panel {
@@ -2652,7 +2661,7 @@ label.file-button:focus-within {
 
 @media (max-width: 380px) {
   .stats {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .stat {

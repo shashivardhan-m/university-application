@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import {
   addApplication,
@@ -123,7 +124,7 @@ test("shared validation blocks invalid dates, money, GPA, test scores and unsafe
   await expect(dialog.getByText("Amount must be a nonnegative number")).toBeVisible();
   await expect(dialog.getByText("Minimum GPA must be between 0 and 10")).toBeVisible();
   await expect(dialog.getByText("Minimum IELTS overall must be between 0 and 9")).toBeVisible();
-  await expect(dialog.getByText("Enter a valid http(s) URL")).toBeVisible();
+  await expect(dialog.getByText("Enter a valid http(s) URL", { exact: true })).toBeVisible();
   await expect(dialog).toBeVisible();
   expect((await getFakeState()).workspaces).toHaveLength(0);
 
@@ -202,11 +203,14 @@ test("concurrent edits raise a conflict dialog that can reload or keep pending c
 
   // Tab A saves first; tab B is now stale.
   await addApplication(pageA, { title: "Alpha First" });
-  await addApplication(pageB, { title: "Beta Pending" });
+  await pageB.getByRole("button", { name: "Add application" }).first().click();
+  let dialogB = recordDialog(pageB, "Add application");
+  await dialogB.getByLabel("University", { exact: true }).fill("Beta Pending");
+  await dialogB.getByRole("button", { name: "Save record" }).click();
 
   const conflict = pageB.getByRole("alertdialog", { name: "Workspace changed elsewhere" });
   await expect(conflict).toBeVisible();
-  await expect(conflict).toContainText("Beta Pending");
+  await expect(conflict).toContainText("1 record");
   // The record dialog closed so the conflict dialog is the single active dialog.
   await expect(pageB.getByRole("dialog", { name: /application/ })).toHaveCount(0);
 
@@ -217,6 +221,9 @@ test("concurrent edits raise a conflict dialog that can reload or keep pending c
   ]);
   expect(pendingDownload.suggestedFilename()).toMatch(/^admitpilot-pending-changes-\d{4}-\d{2}-\d{2}\.json$/);
   expect(await pendingDownload.failure()).toBeNull();
+  const downloadedPath = await pendingDownload.path();
+  expect(downloadedPath).toBeTruthy();
+  expect(await readFile(downloadedPath as string, "utf8")).toContain("Beta Pending");
 
   // Reload latest discards the pending edit and shows tab A's saved data.
   await conflict.getByRole("button", { name: "Reload latest" }).click();
@@ -228,7 +235,10 @@ test("concurrent edits raise a conflict dialog that can reload or keep pending c
   // Now both tabs are at revision 1. A saves again, B becomes stale again.
   await navigateTo(pageA, "Applications");
   await addApplication(pageA, { title: "Gamma From A" });
-  await addApplication(pageB, { title: "Delta From B" });
+  await pageB.getByRole("button", { name: "Add application" }).first().click();
+  dialogB = recordDialog(pageB, "Add application");
+  await dialogB.getByLabel("University", { exact: true }).fill("Delta From B");
+  await dialogB.getByRole("button", { name: "Save record" }).click();
   await expect(conflict).toBeVisible();
   await conflict.getByRole("button", { name: "Keep my changes" }).click();
   await expect(conflict).toBeHidden();
@@ -236,7 +246,7 @@ test("concurrent edits raise a conflict dialog that can reload or keep pending c
 
   await navigateTo(pageB, "Applications");
   await expect(pageB.locator("table")).toContainText("Alpha First");
-  await expect(pageB.locator("table")).toContainText("Gamma From A");
+  await expect(pageB.locator("table")).not.toContainText("Gamma From A");
   await expect(pageB.locator("table")).toContainText("Delta From B");
 
   // A's stale copy is refreshed only by reloading; the server kept B's overwrite.
@@ -244,12 +254,12 @@ test("concurrent edits raise a conflict dialog that can reload or keep pending c
   await waitForWorkspace(pageA);
   await navigateTo(pageA, "Applications");
   await expect(pageA.locator("table")).toContainText("Alpha First");
-  await expect(pageA.locator("table")).toContainText("Gamma From A");
+  await expect(pageA.locator("table")).not.toContainText("Gamma From A");
   await expect(pageA.locator("table")).toContainText("Delta From B");
 
   const state = await getFakeState();
   expect(state.workspaces).toHaveLength(1);
-  expect(state.workspaces[0]?.revision).toBeGreaterThanOrEqual(4);
+  expect(state.workspaces[0]?.revision).toBe(3);
 
   await contextA.close();
   await contextB.close();
@@ -287,12 +297,7 @@ test("a failed save keeps the user's edits and succeeds on retry", async ({ page
   await expect(page.locator("table")).toContainText("Precious Unsaved Program");
 
   // A hard network failure also keeps the editor open with a friendly error.
-  await addFault({
-    method: "PATCH",
-    pathIncludes: "/rest/v1/admitpilot_workspaces",
-    mode: "network",
-    remaining: 1,
-  });
+  await page.route("**/rest/v1/admitpilot_workspaces*", (route) => route.abort("internetdisconnected"), { times: 1 });
   const again = await openApplicationForEdit(page, "Resilient University");
   await again.getByLabel("Program", { exact: true }).fill("Offline Edit");
   await again.getByRole("button", { name: "Save record" }).click();
@@ -383,7 +388,8 @@ test("eligibility self-check reflects profile changes and never claims a guarant
   await navigateTo(page, "My profile");
   await page.getByLabel("CGPA", { exact: true }).fill("11");
   await page.getByRole("button", { name: "Save profile" }).click();
-  await expect(page.getByRole("alert").first()).toContainText("could not be saved");
+  await expect(page.getByRole("alert").filter({ hasText: "CGPA must be between 0 and 10" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "could not be saved" })).toBeVisible();
   await expect(page.getByLabel("CGPA", { exact: true })).toHaveValue("11");
   await page.getByRole("button", { name: "Discard changes" }).click();
   await expect(page.getByLabel("CGPA", { exact: true })).toHaveValue("6.2");
