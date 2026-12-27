@@ -1,17 +1,37 @@
 "$schema" = "https://open-api.netlify.com/netlify.schema.json"
+
+# Standalone AdmitPilot (Vite + React + Supabase) — deploy with this folder as
+# the Netlify base directory. The repository-root netlify.toml mirrors this
+# file with `base = "standalone"` for Git deployments configured at the repo root.
+
 [build]
 command = "npm run build"
 publish = "dist"
+
 [build.environment]
 NODE_VERSION = "22"
+
+# SPA fallback: every client-side route resolves to the app shell. Static files
+# in dist/ (including /assets/*) are served before this rule is considered.
 [[redirects]]
 from = "/*"
 to = "/index.html"
 status = 200
+
 [[headers]]
 for = "/*"
 [headers.values]
+Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; manifest-src 'self'; worker-src 'self'"
 X-Content-Type-Options = "nosniff"
-Referrer-Policy = "strict-origin-when-cross-origin"
 X-Frame-Options = "DENY"
-Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+Referrer-Policy = "strict-origin-when-cross-origin"
+Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+Cross-Origin-Opener-Policy = "same-origin"
+Cross-Origin-Resource-Policy = "same-origin"
+Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+Cache-Control = "no-cache"
+
+[[headers]]
+for = "/assets/*"
+[headers.values]
+Cache-Control = "public, max-age=31536000, immutable"

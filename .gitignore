@@ -43,3 +43,9 @@ yarn-error.log*
 
 # OS metadata
 .DS_Store
+
+# Playwright / local test artifacts
+/standalone/test-results/
+/standalone/playwright-report/
+/standalone/blob-report/
+/standalone/playwright/.cache/

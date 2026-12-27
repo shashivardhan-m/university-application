@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -18,7 +19,26 @@ const SIGN_IN_PATH = "/signin-with-chatgpt";
 const SIGN_OUT_PATH = "/signout-with-chatgpt";
 const CALLBACK_PATH = "/callback";
 
+/**
+ * Identity headers are only trustworthy when a gateway we control strips any
+ * caller-supplied copies and injects verified values after authentication.
+ *
+ * - Local development: the Sites dev middleware strips caller-supplied
+ *   `oai-authenticated-user-*` headers on every request and only injects them
+ *   for loopback requests with a local sign-in cookie.
+ * - Production: fail closed unless the deployment explicitly opts in via the
+ *   `ADMITPILOT_TRUST_SITES_AUTH=true` environment variable inside an
+ *   authorized hosting boundary (ChatGPT Sites). An arbitrary copy of this app
+ *   deployed to another Cloudflare account with the flag unset will never
+ *   trust caller-supplied identity headers.
+ */
+function canTrustIdentityHeaders(): boolean {
+  if (import.meta.env.DEV) return true;
+  return env.ADMITPILOT_TRUST_SITES_AUTH === "true";
+}
+
 export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
+  if (!canTrustIdentityHeaders()) return null;
   const requestHeaders = await headers();
   const userId = requestHeaders.get(USER_ID_HEADER);
   const email = requestHeaders.get(USER_EMAIL_HEADER);
@@ -37,6 +57,25 @@ export async function getChatGPTUser(): Promise<ChatGPTUser | null> {
     email,
     fullName,
   };
+}
+
+/**
+ * Rejects cross-site state-changing requests as defense in depth on top of
+ * the trusted hosting boundary. Requests without browser fetch metadata are
+ * rejected only when an Origin header is present and does not match this
+ * deployment's origin.
+ */
+export function isSameOriginRequest(request: Request): boolean {
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite === "cross-site") return false;
+
+  const origin = request.headers.get("origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
 }
 
 export async function requireChatGPTUser(

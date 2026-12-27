@@ -1,39 +1,40 @@
 # AdmitPilot
 
-**Standalone Supabase edition:** see [standalone/README.md](standalone/README.md) for independent deployment, sign-up, authentication, storage and database setup. Existing ChatGPT Sites edition is preserved below.
+This repository contains two editions:
 
+- **Standalone Supabase edition (primary for public beta):** [`standalone/`](standalone/README.md) — Vite + React + TypeScript + Supabase Auth/Postgres/Storage + Netlify. No ChatGPT account required.
+- **Original ChatGPT Sites edition (preserved):** root app — Vinext + Cloudflare Workers/D1/R2 with ChatGPT Sites identity boundary.
 
-A full-stack graduate university application tracker for organizing the journey from shortlist to admission.
+## Standalone (recommended)
 
-## Features
+See [standalone/README.md](standalone/README.md) for setup, Supabase migrations, auth/SMTP configuration, Netlify deployment, testing, and security notes.
 
-- University and program management, application statuses, and deadline timeline
-- Application checklists and tasks
-- Private document uploads and downloads
-- Multi-currency expenses and scholarships
-- Academic profile and evidence-aware, rule-based eligibility checks
-- Notes and lessons learned, search, filters and JSON export
+Quick check:
 
-## Architecture
+```sh
+cd standalone
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
 
-React + TypeScript, Vinext, Cloudflare Workers, D1, R2, Drizzle and Zod. Hosted sign-in scopes records and files to each authenticated account. Workspace writes use revision checks to avoid silent overwrites.
+## Root ChatGPT Sites edition
 
-## Local development
-
-Requires Node.js 22.13 or newer and npm.
+Requires Node.js 22.13+ and npm.
 
 ```sh
 npm ci
-npm run db:generate
-npm run dev
+npm run typecheck
+npm run lint
+npm run build
 ```
 
-The included Vite configuration uses local Cloudflare bindings. Apply the checked-in D1 migration to your local database before using the workspace. Local preview uses development-only mock authentication. Run `npx tsc --noEmit` for type checking and `npm run build` for a production build.
-
-## Deployment
-
-The hosted version uses the ChatGPT Sites authentication boundary and D1/R2 bindings. Provision your own database, bucket and trusted authentication integration for any independent deployment; do not trust caller-supplied identity headers on a public Worker. The repository does not contain a hosted project ID, credentials or application data.
+The root edition uses local Cloudflare bindings for development. For any non-Sites deployment, identity headers must only be trusted inside an authorized hosting boundary; set `ADMITPILOT_TRUST_SITES_AUTH=true` only when the deployment gateway strips caller-supplied `oai-authenticated-user-*` headers and injects verified values. Otherwise the app fails closed.
 
 ## Known limitations
 
-Eligibility uses manually verified requirements and numeric comparisons, not admission probability estimates. AI extraction, a RAG assistant, and automated notifications are future features. The first production build passed type checks and deployment, but authenticated browser workflows still need comprehensive integration testing.
+- Eligibility checks are rule-based and not admission guarantees.
+- The standalone and root editions use separate data stores; data does not migrate automatically.
+- Live Supabase RLS/SMTP/Netlify production configuration requires manual project setup (see standalone README).

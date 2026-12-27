@@ -1,12 +1,30 @@
-name: Standalone checks
+name: CI
 on:
   push:
     branches: [main]
   pull_request:
 permissions:
   contents: read
+
 jobs:
-  checks:
+  root:
+    name: root (vinext/cloudflare edition)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+      - run: npm audit --omit=dev
+
+  standalone:
+    name: standalone (vite/supabase edition)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -19,5 +37,31 @@ jobs:
           cache: npm
           cache-dependency-path: standalone/package-lock.json
       - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: npm run audit:prod
+
+  standalone-e2e:
+    name: standalone e2e (fake supabase)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: standalone
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: standalone/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: standalone/test-results/
+          retention-days: 7
